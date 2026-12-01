@@ -1,15 +1,16 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Emberwild — this program hands in the Emberwild survival game for the
+// best-survival-game-20261130-2200 bounty. What goes to the judge: the game/
+// folder next to this file (a self-contained top-down survival game, its
+// index.html plus the modules it loads, playable offline in a desktop browser),
+// the screenshots/ folder beside it (four captured play moments, the first one
+// by name becoming the cover), and the dossier.json this program writes for the
+// judge to read. The steps below stay the same shape as any game hand-in:
+// copy both folders into the output directory, check the copy really holds the
+// game and its pictures, then let the vendored make.fun library write the
+// dossier. Nothing here needs the network or anything beyond Node's own
+// standard library.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// To try it on this machine, point MAKEFUN_OUTPUT_DIR at a folder and run:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,38 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+
+// Emberwild hand-in guard: the copy must actually hold the game and its
+// pictures before the dossier is built. Count what landed under game/ and
+// screenshots/, print one summary line, and stop right away with a plain
+// error if there is no screenshot image at all.
+function countFiles(dir: string): number {
+  let total = 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) stack.push(path);
+      else if (entry.isFile()) total++;
+    }
+  }
+  return total;
+}
+
+const gameFileCount = countFiles(join(out, 'game'));
+const shotNames = readdirSync(join(out, 'screenshots'), { withFileTypes: true })
+  .filter((e) => e.isFile() && !e.name.startsWith('.'))
+  .map((e) => e.name);
+if (shotNames.length === 0) {
+  console.error('Emberwild: screenshots/ holds no image — the entry needs at least one PNG or JPEG screenshot');
+  process.exit(1);
+}
+console.log(`Emberwild: copied ${gameFileCount} game files and ${shotNames.length} screenshots (${shotNames[0]} is the cover)`);
+if (!existsSync(join(out, 'game', 'index.html'))) {
+  console.error('Emberwild: game/index.html is missing — the copied game has no page to open');
+  process.exit(1);
+}
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
